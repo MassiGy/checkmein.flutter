@@ -1,34 +1,32 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
-import './views/home.dart'; // Your home component
-import 'services/spreadsheet_service.dart'; // Your singleton or service
+import './views/home.dart';
+import 'services/spreadsheet_service.dart';
+import 'package:get_it/get_it.dart';
+
+final getIt = GetIt.instance;
 
 void main() {
-  runApp(MyApp());
+  // Register your services here
+  getIt.registerSingleton<SomeService>(SomeService());
+
+  runApp(const MyApp());
 }
 
 class MyApp extends StatelessWidget {
-  // Set up providers and routing
+  const MyApp({super.key});
+
   @override
   Widget build(BuildContext context) {
-    return MultiProvider(
-      providers: [
-        Provider<SomeService>(
-          create: (_) => SomeService(), // Dependency injection
-        ),
-        // Add more providers as needed
-      ],
-      child: MaterialApp(
-        title: 'My App',
-        theme: ThemeData(
-          primarySwatch: Colors.blue,
-        ),
-        initialRoute: '/',
-        routes: {
-          '/': (context) => const Home(), // Home widget from separate file
-          // Add more routes if needed
-        },
+    return MaterialApp(
+      title: 'Check me in',
+      theme: ThemeData(
+        primarySwatch: Colors.blue,
       ),
+      initialRoute: '/',
+      routes: {
+        '/': (context) => const Home(),
+        // Other routes here
+      },
     );
   }
 }

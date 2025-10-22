@@ -1,16 +1,22 @@
 import 'package:flutter/material.dart';
+import '../services/spreadsheet_service.dart';
+import 'package:get_it/get_it.dart';
+
+final getIt = GetIt.instance;
 
 class Home extends StatelessWidget {
-  const Home({Key? key}) : super(key: key);
+  const Home({super.key});
 
   @override
   Widget build(BuildContext context) {
+    final someService = getIt<SomeService>();
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Home Page'),
       ),
-      body: const Center(
-        child: Text('Welcome to the Home Page!'),
+      body: Center(
+        child: Text(someService.fetchData()),
       ),
     );
   }
