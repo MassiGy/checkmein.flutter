@@ -1,13 +1,16 @@
+// lib/main.dart
+
+import 'package:checkmein/services/spreadsheet_service.dart';
+import 'package:checkmein/views/home.dart';
 import 'package:flutter/material.dart';
-import './views/home.dart';
-import 'services/spreadsheet_service.dart';
 import 'package:get_it/get_it.dart';
+
 
 final getIt = GetIt.instance;
 
 void main() {
-  // Register your services here
-  getIt.registerSingleton<SomeService>(SomeService());
+  // Register singleton
+  getIt.registerSingleton<SheetService>(SheetService());
 
   runApp(const MyApp());
 }
@@ -18,15 +21,11 @@ class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Check me in',
+      title: 'Google Sheet Web App Demo',
       theme: ThemeData(
         primarySwatch: Colors.blue,
       ),
-      initialRoute: '/',
-      routes: {
-        '/': (context) => const Home(),
-        // Other routes here
-      },
+      home: const Home(),
     );
   }
 }
