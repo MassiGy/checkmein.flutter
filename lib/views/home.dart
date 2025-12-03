@@ -1,144 +1,193 @@
-// lib/home.dart
-
-import 'package:checkmein/modals/student.dart';
-import 'package:checkmein/services/spreadsheet_service.dart';
 import 'package:flutter/material.dart';
-import 'package:get_it/get_it.dart';
+import '../utils/locator.dart';
+import '../models/student.dart';
+import '../services/attendance_service.dart';
+import '../components/sync_status_indicator.dart';
+import 'manual_entry.dart';
 
-
-final getIt = GetIt.instance;
-
-class Home extends StatefulWidget {
-  const Home({super.key});
+class HomePage extends StatefulWidget {
+  const HomePage({super.key});
 
   @override
-  State<Home> createState() => _HomeState();
+  State<HomePage> createState() => _HomePageState();
 }
 
-class _HomeState extends State<Home> {
-  final _formKey = GlobalKey<FormState>();
+class _HomePageState extends State<HomePage> {
+  final _service = getIt<AttendanceService>();
+  final TextEditingController _urlController = TextEditingController();
 
-  final _endpointController = TextEditingController();
-  final _firstNameController = TextEditingController();
-  final _lastNameController = TextEditingController();
-  final _studentIdController = TextEditingController();
-  final _cardNumberController = TextEditingController();
+  // Simulation du scan NFC [cite: 16]
+  void _simulateNfcScan() {
+    // Dans la vraie vie, ceci serait déclenché par le plugin NFC
+    // final tag = await NfcManager.instance.tagSession...
 
-  late SheetService _sheetService;
-  String _status = '';
-
-  @override
-  void initState() {
-    super.initState();
-    _sheetService = getIt<SheetService>();
-  }
-
-  void _submit() async {
-    final endpoint = _endpointController.text.trim();
-
-    if (endpoint.isEmpty) {
-      setState(() => _status = '❌ Web App endpoint is required.');
-      return;
-    }
-
-    if (!_formKey.currentState!.validate()) {
-      setState(() => _status = '❌ Please fill out all fields.');
-      return;
-    }
-
-    final student = Student(
-      firstName: _firstNameController.text.trim(),
-      lastName: _lastNameController.text.trim(),
-      studentId: _studentIdController.text.trim(),
-      studentCardNumber: _cardNumberController.text.trim(),
+    final newStudent = Student(
+      firstName: "Jean",
+      lastName: "Dupont",
+      studentId:
+          "E${DateTime.now().millisecondsSinceEpoch}", // ID bidon pour test
+      leoId: "LEO123456",
+      entryTime: DateTime.now(), // [cite: 9] Stockage heure d'arrivée
+      // exitTime sera null pour l'instant
     );
 
-    try {
-      _sheetService.setEndpoint(endpoint);
-      await _sheetService.writeMessage(student.toArray());
+    // [cite: 16] Utilisation de push_student_queue pour mettre à jour l'état
+    _service.pushStudentQueue(newStudent);
 
-      setState(() {
-        _status = '✅ Submitted: ${student.firstName} ${student.lastName}';
-        _firstNameController.clear();
-        _lastNameController.clear();
-        _studentIdController.clear();
-        _cardNumberController.clear();
-      });
-    } catch (e) {
-      print(e);
-      setState(() => _status = '❌ Error: $e');
-    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text("Étudiant ${newStudent.firstName} émargé (mis en queue)"),
+      ),
+    );
+  }
+
+  // Simulation du scan QR Code pour configurer le sheet [cite: 5]
+  void _scanQrCodeConfiguration() {
+    // Simulation d'un lien obtenu par QR Code
+    const simulatedUrl = "https://script.google.com/macros/s/xxxx/exec";
+    _service.setSheetUrl(simulatedUrl);
+
+    setState(() {
+      _urlController.text = simulatedUrl;
+    });
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text("Configuration Google Sheet chargée via QR !"),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Student Check-in')),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
+      appBar: AppBar(title: const Text("Émargement Examen")),
+      body: Padding(
+        padding: const EdgeInsets.all(16.0),
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            TextField(
-              controller: _endpointController,
-              decoration: const InputDecoration(
-                labelText: 'Web App Endpoint URL',
-                border: OutlineInputBorder(),
-              ),
+            // Indicateur visuel d'état (Sync) [cite: 15]
+            const SyncStatusIndicator(),
+
+            const SizedBox(height: 20),
+            const Divider(),
+            const Text(
+              "Configuration",
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
             ),
-            const SizedBox(height: 24),
-            Form(
-              key: _formKey,
-              child: Column(
-                children: [
-                  TextFormField(
-                    controller: _firstNameController,
-                    decoration: const InputDecoration(
-                      labelText: 'First Name',
-                      border: OutlineInputBorder(),
+            // Section Configuration (QR Code OU Saisie Manuelle)
+            const SizedBox(width: 0, height: 15),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _urlController,
+                    // 1. On autorise l'écriture
+                    readOnly: false,
+                    keyboardType:
+                        TextInputType.url, // Clavier optimisé pour URL
+                    // 2. On met à jour le service dès que le prof tape au clavier
+                    onChanged: (value) {
+                      _service.setSheetUrl(value);
+                    },
+
+                    decoration: InputDecoration(
+                      labelText: "Lien API Google Sheet",
+                      hintText: "https://script.google.com/...",
+                      border: const OutlineInputBorder(),
+                      // Petit bouton croix pour effacer facilement
+                      suffixIcon: IconButton(
+                        icon: const Icon(Icons.clear),
+                        onPressed: () {
+                          _urlController.clear();
+                          _service.setSheetUrl(
+                            "",
+                          ); // On vide aussi dans le service
+                        },
+                      ),
                     ),
-                    validator: (value) =>
-                    value!.isEmpty ? 'First name is required' : null,
                   ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: _lastNameController,
-                    decoration: const InputDecoration(
-                      labelText: 'Last Name',
-                      border: OutlineInputBorder(),
+                ),
+                const SizedBox(width: 10),
+
+                // Le bouton Scan reste là en option rapide
+                FloatingActionButton.small(
+                  onPressed: _scanQrCodeConfiguration,
+                  tooltip: "Scanner le QR de configuration",
+                  child: const Icon(Icons.qr_code_scanner),
+                ),
+              ],
+            ),
+
+            const SizedBox(height: 20),
+            const Divider(),
+            const SizedBox(height: 20),
+
+            const Text(
+              "Émargement",
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            ),
+
+            // Gros bouton d'émargement (Scan NFC)
+            Expanded(
+              child: Center(
+                child: SizedBox(
+                  width: 200,
+                  height: 200,
+                  child: ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      shape: const CircleBorder(),
+                      backgroundColor: Colors.blueAccent,
                     ),
-                    validator: (value) =>
-                    value!.isEmpty ? 'Last name is required' : null,
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: _studentIdController,
-                    decoration: const InputDecoration(
-                      labelText: 'Student ID',
-                      border: OutlineInputBorder(),
+                    onPressed: _urlController.text.isNotEmpty
+                        ? _simulateNfcScan
+                        : null, // Désactivé si pas configuré
+                    child: const Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(Icons.nfc, size: 50, color: Colors.white),
+                        SizedBox(height: 10),
+                        Text(
+                          "SCANNER CARTE\nÉTUDIANT",
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ],
                     ),
-                    validator: (value) =>
-                    value!.isEmpty ? 'Student ID is required' : null,
                   ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: _cardNumberController,
-                    decoration: const InputDecoration(
-                      labelText: 'Student Card Number',
-                      border: OutlineInputBorder(),
-                    ),
-                    validator: (value) =>
-                    value!.isEmpty ? 'Card number is required' : null,
-                  ),
-                ],
+                ),
               ),
             ),
             const SizedBox(height: 20),
-            ElevatedButton(
-              onPressed: _submit,
-              child: const Text('Submit to Sheet'),
+
+            const SizedBox(height: 10),
+            const Divider(),
+            const SizedBox(height: 10),
+
+            TextButton.icon(
+              onPressed: () {
+                // Navigation vers le formulaire
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => const ManualEntryPage(),
+                  ),
+                );
+              },
+              icon: const Icon(Icons.edit_note),
+              label: const Text("Pas de carte ? Saisie manuelle"),
+              style: TextButton.styleFrom(
+                padding: const EdgeInsets.symmetric(
+                  vertical: 15,
+                  horizontal: 20,
+                ),
+                textStyle: const TextStyle(fontSize: 16),
+              ),
             ),
-            const SizedBox(height: 20),
-            Text(_status),
           ],
         ),
       ),
