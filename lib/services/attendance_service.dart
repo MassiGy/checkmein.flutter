@@ -1,84 +1,122 @@
 import 'dart:async';
 import 'dart:collection';
+import 'dart:convert';
+import 'package:http/http.dart' as http;
 import 'package:rxdart/rxdart.dart';
 import '../models/student.dart';
 
 class AttendanceService {
-  // L'URL du Google Sheet (récupérée via QR Code)
   String? _sheetApiUrl;
 
-  // La Queue qui stocke les étudiants en attente de sync
+  // Queue to store students locally before sync
   final Queue<Student> _uploadQueue = Queue<Student>();
 
-  // Observable pour suivre la taille de la queue (état de sync)
-  // BehaviorSubject permet aux nouveaux abonnés de recevoir la dernière valeur émise.
+  // Observable for UI
   final BehaviorSubject<int> _queueLengthSubject = BehaviorSubject<int>.seeded(
     0,
   );
-
-  // Stream public exposé aux composants UI
   Stream<int> get queueLengthStream => _queueLengthSubject.stream;
 
-  // Constructeur
+  // Timer for batch flushing
+  Timer? _flushTimer;
+
   AttendanceService() {
-    // On lance un worker qui surveille la queue périodiquement
-    _startBackgroundSync();
+    _startBatchTimer();
   }
 
-  // Configuration de l'URL via le scan QR Code
   void setSheetUrl(String url) {
     _sheetApiUrl = url;
-    print("URL Google Sheet configurée: $_sheetApiUrl");
+    print("URL Configured: $_sheetApiUrl");
   }
 
-  // Méthode pour ajouter un étudiant dans la queue (push_student_queue)
+  /// Adds a student to the queue with the current timestamp (Scan Time)
   void pushStudentQueue(Student student) {
-    // Ici, on pourrait ajouter une logique pour vérifier si c'est une entrée ou une sortie
-    // Pour l'exemple, on push simplement dans la queue.
     _uploadQueue.add(student);
-
-    // On met à jour l'observable pour que l'UI réagisse
     _updateQueueLength();
+    print("Student added to queue. Total: ${_uploadQueue.length}");
   }
 
   void _updateQueueLength() {
     _queueLengthSubject.add(_uploadQueue.length);
   }
 
-  // Processus de synchronisation (worker)
-  void _startBackgroundSync() {
-    // Vérifie la queue toutes les 5 secondes (simulation de process background)
-    Timer.periodic(const Duration(seconds: 5), (timer) async {
-      if (_uploadQueue.isNotEmpty && _sheetApiUrl != null) {
-        await _processQueue();
+  /// Starts the 10-second periodic flush
+  void _startBatchTimer() {
+    _flushTimer?.cancel();
+    _flushTimer = Timer.periodic(const Duration(seconds: 10), (timer) {
+      if (_uploadQueue.isNotEmpty &&
+          _sheetApiUrl != null &&
+          _sheetApiUrl!.isNotEmpty) {
+        _flushQueue();
       }
     });
   }
 
-  Future<void> _processQueue() async {
-    // On prend le premier étudiant sans le retirer tout de suite (au cas où ça fail)
-    final studentToSync = _uploadQueue.first;
+  /// Sends all students in the queue to Google Sheets in one batch
+  Future<void> _flushQueue() async {
+    // 1. Snapshot current batch to avoid concurrency issues if new students are added during upload
+    final int batchSize = _uploadQueue.length;
+    final List<Student> batch = [];
+
+    for (int i = 0; i < batchSize; i++) {
+      batch.add(_uploadQueue.removeFirst());
+    }
+
+    // Update UI immediately (optimistic) or wait for error?
+    // Let's keep them in a temp buffer in case of failure.
 
     try {
-      print(
-        "Tentative de sync pour : ${studentToSync.firstName} vers $_sheetApiUrl",
+      print("Flushing batch of ${batch.length} students...");
+
+      // 2. Prepare JSON Payload
+      // Note: We send .toIso8601String() for the timestamp so Google Script can parse it
+      final Map<String, dynamic> payload = {
+        "students": batch
+            .map(
+              (s) => {
+                "no_etudiant": s.studentId,
+                "no_leo": s.leoId,
+                "prenom": s.firstName,
+                "nom": s.lastName,
+                "timestamp": s.entryTime
+                    ?.toIso8601String(), // CRITICAL: Send scan time
+              },
+            )
+            .toList(),
+      };
+
+      // 3. Send POST Request
+      var response = await http.post(
+        Uri.parse(_sheetApiUrl!),
+        body: jsonEncode(payload),
       );
 
-      // SIMULATION de l'appel HTTP vers Google Sheet
-      // Dans la réalité: await http.post(Uri.parse(_sheetApiUrl), body: studentToSync.toJson());
-      await Future.delayed(const Duration(milliseconds: 1000));
+      // Handle Google Redirect (302)
+      if (response.statusCode == 302) {
+        final String? redirectUrl = response.headers['location'];
+        if (redirectUrl != null) {
+          response = await http.get(Uri.parse(redirectUrl));
+        }
+      }
 
-      // Si succès, on retire de la queue
-      _uploadQueue.removeFirst();
-      _updateQueueLength();
-      print("Sync réussie. Restant dans la queue : ${_uploadQueue.length}");
+      if (response.statusCode == 200) {
+        print("Batch sync successful: ${response.body}");
+        _updateQueueLength(); // Should be 0 (or close to 0)
+      } else {
+        throw Exception("Server Error: ${response.statusCode}");
+      }
     } catch (e) {
-      print("Erreur de sync: $e. On réessaiera plus tard.");
+      print("Sync failed: $e. Re-queueing students.");
+      // On failure, put the batch back at the HEAD of the queue
+      for (var student in batch.reversed) {
+        _uploadQueue.addFirst(student);
+      }
+      _updateQueueLength();
     }
   }
 
-  // Nettoyage lors de la fermeture de l'app (optionnel)
   void dispose() {
+    _flushTimer?.cancel();
     _queueLengthSubject.close();
   }
 }
