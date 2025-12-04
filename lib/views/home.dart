@@ -49,8 +49,7 @@ class _HomePageState extends State<HomePage> {
 
   void _scanQrCodeConfiguration() {
     // Update this URL to your deployed web app URL
-    const simulatedUrl =
-        "https://script.google.com/macros/s/AKfycbzBaGKZQoCTg4H3zRsebK-NKUDzhZfNKNLM9EPPvFOc-gK98D-CjuJxApFjnmpoztQ2/exec";
+    const simulatedUrl = "simulatedUrl";
     _service.setSheetUrl(simulatedUrl);
 
     setState(() {

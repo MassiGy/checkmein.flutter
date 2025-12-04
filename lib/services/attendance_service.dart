@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:collection';
 import 'dart:convert';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:http/http.dart' as http;
 import 'package:rxdart/rxdart.dart';
 import '../models/student.dart';
@@ -21,6 +22,12 @@ class AttendanceService {
   Timer? _flushTimer;
 
   AttendanceService() {
+    // Load from Env var immediately
+    _sheetApiUrl = dotenv.env['GOOGLE_SHEET_URL'];
+
+    if (_sheetApiUrl != null) {
+      print("Service initialized with Env URL: $_sheetApiUrl");
+    }
     _startBatchTimer();
   }
 
