@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:mobile_scanner/mobile_scanner.dart'; // REQUIRES: mobile_scanner package in pubspec.yaml
 import '../utils/locator.dart';
 import '../models/student.dart';
 import '../services/attendance_service.dart';
@@ -48,14 +49,27 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  void _scanQrCodeConfiguration() {
-    // Update this URL to your deployed web app URL
-    const simulatedUrl = "simulatedUrl";
-    _service.setSheetUrl(simulatedUrl);
+  // Launches the QR Scanner screen
+  Future<void> _scanQrCode() async {
+    // Push to the scanner page and await the result (the scanned URL)
+    final String? scannedUrl = await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (context) => const QrScannerScreen()),
+    );
 
-    setState(() {
-      _urlController.text = simulatedUrl;
-    });
+    // If a code was returned, update the controller and service
+    if (scannedUrl != null && scannedUrl.isNotEmpty) {
+      _service.setSheetUrl(scannedUrl);
+      setState(() {
+        _urlController.text = scannedUrl;
+      });
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text("URL configurée avec succès !")),
+        );
+      }
+    }
   }
 
   @override
@@ -69,13 +83,20 @@ class _HomePageState extends State<HomePage> {
             const SyncStatusIndicator(), // Will update automatically based on Queue size
             const SizedBox(height: 20),
 
-            // Configuration Input
+            // Configuration Input with QR Scanner Button
             TextField(
               controller: _urlController,
               onChanged: (val) => _service.setSheetUrl(val),
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 labelText: "URL Script Google",
-                border: OutlineInputBorder(),
+                hintText: "https://script.google.com/...",
+                border: const OutlineInputBorder(),
+                // ADDED: Suffix icon to trigger scanner
+                suffixIcon: IconButton(
+                  icon: const Icon(Icons.qr_code_scanner),
+                  tooltip: "Scanner le QR Code de configuration",
+                  onPressed: _scanQrCode,
+                ),
               ),
             ),
 
@@ -115,6 +136,45 @@ class _HomePageState extends State<HomePage> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// A simple screen that shows the camera and returns the scanned code
+class QrScannerScreen extends StatefulWidget {
+  const QrScannerScreen({super.key});
+
+  @override
+  State<QrScannerScreen> createState() => _QrScannerScreenState();
+}
+
+class _QrScannerScreenState extends State<QrScannerScreen> {
+  // Flag to prevent multiple pops if the scanner detects the same code rapidly
+  bool _hasScanned = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text("Scanner le QR Code")),
+      // MobileScanner handles permission requests automatically
+      body: MobileScanner(
+        onDetect: (capture) {
+          if (_hasScanned) return;
+
+          final List<Barcode> barcodes = capture.barcodes;
+          for (final barcode in barcodes) {
+            if (barcode.rawValue != null) {
+              final code = barcode.rawValue!;
+              // Basic validation: ensure it looks like a URL
+              if (code.startsWith("http")) {
+                _hasScanned = true;
+                Navigator.pop(context, code);
+                break;
+              }
+            }
+          }
+        },
       ),
     );
   }

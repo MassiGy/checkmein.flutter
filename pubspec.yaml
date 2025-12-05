@@ -41,8 +41,9 @@ dependencies:
   intl: ^0.18.0
   uuid: ^4.0.0
   flutter_dotenv: ^5.1.0 
+  mobile_scanner: ^5.0.0
   # nfc_manager: ^3.3.0
-  # mobile_scanner: ^3.5.0
+
 
 dev_dependencies:
   flutter_test:
