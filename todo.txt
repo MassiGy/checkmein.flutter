@@ -1,2 +1,0 @@
-* Add back the qr code support to the home widget
-* Give the user an option to download a csv file if the sync does not work for some reason.
