@@ -29,7 +29,8 @@ class _HomePageState extends State<HomePage> {
     final newStudent = Student(
       firstName: "Jean",
       lastName: "Dupont",
-      studentId: "E${DateTime.now().millisecondsSinceEpoch}",
+      //studentId: "E${DateTime.now().millisecondsSinceEpoch}",
+      studentId: "gm213204",
       leoId: "LEO123456",
       entryTime: DateTime.now(), // Precise Scan Time
     );

@@ -1,11 +1,10 @@
 /**
- * Handle POST requests from Flutter
- * Expects a JSON payload: { "students": [ { ...student1 }, { ...student2 } ] }
+ * Handle POST requests
+ * Expects JSON: { "students": [ { ...student1 }, { ...student2 } ] }
  */
 function doPost(e) {
   var lock = LockService.getScriptLock();
-  // Wait up to 30 seconds to avoid collisions during batch writes
-  lock.tryLock(30000); 
+  lock.tryLock(30000); // Wait up to 30s for other processes to finish
 
   try {
     var doc = SpreadsheetApp.getActiveSpreadsheet();
@@ -14,34 +13,32 @@ function doPost(e) {
     // Parse the JSON body
     var rawData = e.postData.contents;
     var jsonPayload = JSON.parse(rawData);
-    
-    // Check if we received a list of students
     var studentsList = jsonPayload.students;
-    
+
     if (!studentsList || !Array.isArray(studentsList)) {
       throw new Error("Invalid format: 'students' array missing.");
     }
 
     var results = [];
 
-    // Process each student in the batch
+    // Process each student
     studentsList.forEach(function(data) {
       var studentId = data.no_etudiant;
       var leoId = data.no_leo;
       var prenom = data.prenom;
       var nom = data.nom;
       
-      // CRITICAL: Use the timestamp sent from the App (scan time), not Server time
+      // Timestamp from the scanner app
       var scanTime = new Date(data.timestamp); 
       
-      // Find if student exists
+      // 1. ROBUST SEARCH: Find if student exists
       var rowIndex = findRowIndex(sheet, studentId);
       var status = "";
       
       if (rowIndex == -1) {
-        // --- ENTRY (New Row) ---
+        // --- SCENARIO A: STUDENT NOT FOUND -> NEW ROW (ENTRY) ---
         var newRow = [
-          scanTime,            // A: Timestamp (Scan time)
+          formatDate(scanTime), // A: Timestamp (Date Only)
           studentId,           // B: ID
           leoId,               // C: Leo
           prenom,              // D: First Name
@@ -50,16 +47,32 @@ function doPost(e) {
           ""                   // G: Exit Time (Empty)
         ];
         sheet.appendRow(newRow);
-        status = "Entrée";
+        status = "Entrée (Nouveau)";
       } else {
-        // --- EXIT (Update Row) ---
-        var exitCell = sheet.getRange(rowIndex, 7); // Column G
-        if (exitCell.getValue() === "") {
-          exitCell.setValue(formatTime(scanTime));
-          status = "Sortie";
-        } else {
-          status = "Déjà sorti";
+        // --- SCENARIO B: STUDENT FOUND -> ADD TIME TO EXISTING ROW --- 
+        
+        // Get the entire row data to find the next empty column
+        var lastCol = Math.max(sheet.getLastColumn(), 10); // Check at least 10 cols
+        var rowValues = sheet.getRange(rowIndex, 1, 1, lastCol).getValues()[0];
+        
+        var targetCol = -1;
+        
+        // Start checking from Index 6 (Column G) for the first empty cell
+        for (var i = 6; i < rowValues.length; i++) {
+          if (rowValues[i] === "") {
+            targetCol = i + 1; // Found empty spot
+            break;
+          }
         }
+        
+        // If row is full, append to the very end
+        if (targetCol === -1) {
+          targetCol = sheet.getLastColumn() + 1;
+        }
+
+        // Write the timestamp in the found column
+        sheet.getRange(rowIndex, targetCol).setValue(formatTime(scanTime));
+        status = "Sortie/Update (Col " + targetCol + ")";
       }
       
       results.push({
@@ -69,40 +82,45 @@ function doPost(e) {
       });
     });
 
-    var responseOutput = {
+    return ContentService.createTextOutput(JSON.stringify({
       "status": "success",
-      "processed_count": results.length,
-      "details": results
-    };
-
-    return ContentService.createTextOutput(JSON.stringify(responseOutput))
-      .setMimeType(ContentService.MimeType.JSON);
+      "processed": results
+    })).setMimeType(ContentService.MimeType.JSON);
 
   } catch (error) {
-    var errorResult = {
+    return ContentService.createTextOutput(JSON.stringify({
       "status": "error",
       "message": error.toString()
-    };
-    return ContentService.createTextOutput(JSON.stringify(errorResult))
-      .setMimeType(ContentService.MimeType.JSON);
-      
+    })).setMimeType(ContentService.MimeType.JSON);
   } finally {
     lock.releaseLock();
   }
 }
 
-// Helper: Find row by Student ID (Column B/Index 1)
+// --- HELPER FUNCTIONS ---
+
+// Improved Finder: Converts both to String, trims spaces, and standardizes case
 function findRowIndex(sheet, idToFind) {
   var data = sheet.getDataRange().getValues();
+  // Clean the ID we are looking for: String -> Trim -> UpperCase
+  var searchId = String(idToFind).trim().toUpperCase(); 
+
+  // Loop through rows (skip header row 0)
   for (var i = 1; i < data.length; i++) {
-    if (data[i][1] == idToFind) { // strict equality might need type check
-      return i + 1;
+    // Clean the ID in the sheet (Column B is index 1)
+    var sheetId = String(data[i][1]).trim().toUpperCase();
+    
+    if (sheetId === searchId) { 
+      return i + 1; // Return the actual row number (1-based)
     }
   }
   return -1;
 }
 
-// Helper: Format time HH:mm:ss
 function formatTime(date) {
   return Utilities.formatDate(date, Session.getScriptTimeZone(), "HH:mm:ss");
+}
+
+function formatDate(date) {
+  return Utilities.formatDate(date, Session.getScriptTimeZone(), "dd/MM/yyyy");
 }
