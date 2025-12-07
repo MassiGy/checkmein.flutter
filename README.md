@@ -39,7 +39,7 @@ Avant de lancer l'application, il faut préparer le fichier de destination.
 
 1.  Créez un nouveau Google Sheet.
 2.  Allez dans **Extensions \> Apps Script**.
-3.  Collez le code `doPost(e)` fourni précédemment.
+3.  Collez le code `doPost(e)` du fichier `Code.gs`.
 4.  **Déployez** en tant qu'Application Web :
       * *Execute as*: **Me** (Moi).
       * *Who has access*: **Anyone** (Tout le monde) -\> *Indispensable pour que l'app mobile puisse écrire sans authentification complexe.*
@@ -48,23 +48,11 @@ Avant de lancer l'application, il faut préparer le fichier de destination.
 
 ### 2\. Côté Application (Flutter)
 
-Ajoutez les dépendances suivantes dans votre `pubspec.yaml` :
-
-```yaml
-dependencies:
-  flutter:
-    sdk: flutter
-  get_it: ^7.6.0       # Injection de dépendance (Singleton)
-  rxdart: ^0.27.7      # Reactive Programming
-  http: ^1.1.0         # Requêtes réseau vers Google Sheet
-  # nfc_manager: ^3.3.0 # Pour le scan réel (optionnel pour test)
-```
-
-Puis lancez :
+lancez :
 
 ```bash
-flutter pub get
-flutter run
+flutter pub get               # fetch all the dependencies
+flutter run                   # run the app
 ```
 
 -----
