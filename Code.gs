@@ -37,42 +37,28 @@ function doPost(e) {
       
       if (rowIndex == -1) {
         // --- SCENARIO A: STUDENT NOT FOUND -> NEW ROW (ENTRY) ---
+        // This handles the "first one will be when the student enters" requirement
         var newRow = [
-          formatDate(scanTime), // A: Timestamp (Date Only)
-          studentId,           // B: ID
-          leoId,               // C: Leo
-          prenom,              // D: First Name
-          nom,                 // E: Last Name
-          formatTime(scanTime),// F: Entry Time
-          ""                   // G: Exit Time (Empty)
+          formatDate(scanTime),  // A: Timestamp (Date Only)
+          studentId,             // B: ID
+          leoId,                 // C: Leo
+          prenom,                // D: First Name
+          nom,                   // E: Last Name
+          formatTime(scanTime),  // F: Entry Time (Fixed Column 6)
+          ""                     // G: Exit Time (Empty initially)
         ];
         sheet.appendRow(newRow);
-        status = "Entrée (Nouveau)";
+        status = "Entrée (Start)";
       } else {
-        // --- SCENARIO B: STUDENT FOUND -> ADD TIME TO EXISTING ROW --- 
+        // --- SCENARIO B: STUDENT FOUND -> UPDATE EXIT COLUMN --- 
         
-        // Get the entire row data to find the next empty column
-        var lastCol = Math.max(sheet.getLastColumn(), 10); // Check at least 10 cols
-        var rowValues = sheet.getRange(rowIndex, 1, 1, lastCol).getValues()[0];
-        
-        var targetCol = -1;
-        
-        // Start checking from Index 6 (Column G) for the first empty cell
-        for (var i = 6; i < rowValues.length; i++) {
-          if (rowValues[i] === "") {
-            targetCol = i + 1; // Found empty spot
-            break;
-          }
-        }
-        
-        // If row is full, append to the very end
-        if (targetCol === -1) {
-          targetCol = sheet.getLastColumn() + 1;
-        }
+        // We explicitly target Column 7 (G) for the Exit time.
+        // This fulfills the requirement: "override whatever was in the second column cell"
+        var exitColumnIndex = 7; 
 
-        // Write the timestamp in the found column
-        sheet.getRange(rowIndex, targetCol).setValue(formatTime(scanTime));
-        status = "Sortie/Update (Col " + targetCol + ")";
+        // Write/Overwrite the timestamp in Column G
+        sheet.getRange(rowIndex, exitColumnIndex).setValue(formatTime(scanTime));
+        status = "Sortie (Updated)";
       }
       
       results.push({
@@ -103,13 +89,11 @@ function doPost(e) {
 function findRowIndex(sheet, idToFind) {
   var data = sheet.getDataRange().getValues();
   // Clean the ID we are looking for: String -> Trim -> UpperCase
-  var searchId = String(idToFind).trim().toUpperCase(); 
-
+  var searchId = String(idToFind).trim().toUpperCase();
   // Loop through rows (skip header row 0)
   for (var i = 1; i < data.length; i++) {
     // Clean the ID in the sheet (Column B is index 1)
     var sheetId = String(data[i][1]).trim().toUpperCase();
-    
     if (sheetId === searchId) { 
       return i + 1; // Return the actual row number (1-based)
     }
