@@ -18,6 +18,9 @@ class AttendanceService {
   );
   Stream<int> get queueLengthStream => _queueLengthSubject.stream;
 
+  // Used for exporting data manually in case of network failure.
+  List<Student> get queueSnapshot => _uploadQueue.toList();
+
   // Timer for batch flushing
   Timer? _flushTimer;
 
