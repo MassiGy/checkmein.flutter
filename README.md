@@ -11,6 +11,8 @@ Le projet repose sur une architecture robuste conçue pour gérer la connectivit
   * **Programmation Réactive (RxDart)** : L'état de la queue est exposé via un `Observable` (Stream). L'interface utilisateur écoute ce stream pour afficher un indicateur visuel de synchronisation en temps réel.
   * **Backend Google Apps Script** : Un script hébergé sur le Google Sheet agit comme une API REST pour recevoir les données JSON.
 
+
+Veuillez lire aussi `./project_description.txt`.
 -----
 
 ## 📂 Structure des Fichiers (`lib/`)
@@ -18,15 +20,20 @@ Le projet repose sur une architecture robuste conçue pour gérer la connectivit
 L'intégralité du code Flutter réside dans le dossier `lib` pour assurer la portabilité.
 
 ```text
-lib/
-├── main.dart                  # Point d'entrée + UI principale (Scan NFC & QR)
-├── locator.dart               # Configuration de l'injection de dépendance (GetIt)
-├── models/
-│   └── student.dart           # Modèle de données (JSON serialization)
-├── services/
-│   └── attendance_service.dart # Service Singleton + Queue + Worker
-└── widgets/
-    └── sync_status_indicator.dart # Widget réactif écoutant l'état de la queue
+      .
+      ├── components
+      │   └── sync_status_indicator.dart              # composant visuel pour ne pas fermer l'appli trop tot.
+      ├── main.dart                                   # point d'entree de l'application
+      ├── models
+      │   └── student.dart                            # notre model de donnees
+      ├── services
+      │   └── attendance_service.dart                 # notre service layer (partie la plus importante de l'appli)
+      ├── utils
+      │   └── locator.dart                            # notre gestionnaire de singleton (Dependency injection seeding)
+      └── views
+          ├── home.dart                               # page principale
+          ├── manual_entry.dart                       # formulaire d'emargement manuel
+          └── qr_scanner_screen.dart                  # page de scan du QR code qui mene vers le GoogleSheet.
 ```
 
 -----
@@ -39,7 +46,7 @@ Avant de lancer l'application, il faut préparer le fichier de destination.
 
 1.  Créez un nouveau Google Sheet.
 2.  Allez dans **Extensions \> Apps Script**.
-3.  Collez le code `doPost(e)` fourni précédemment.
+3.  Collez le code `doPost(e)` du fichier `Code.gs`.
 4.  **Déployez** en tant qu'Application Web :
       * *Execute as*: **Me** (Moi).
       * *Who has access*: **Anyone** (Tout le monde) -\> *Indispensable pour que l'app mobile puisse écrire sans authentification complexe.*
@@ -48,23 +55,11 @@ Avant de lancer l'application, il faut préparer le fichier de destination.
 
 ### 2\. Côté Application (Flutter)
 
-Ajoutez les dépendances suivantes dans votre `pubspec.yaml` :
-
-```yaml
-dependencies:
-  flutter:
-    sdk: flutter
-  get_it: ^7.6.0       # Injection de dépendance (Singleton)
-  rxdart: ^0.27.7      # Reactive Programming
-  http: ^1.1.0         # Requêtes réseau vers Google Sheet
-  # nfc_manager: ^3.3.0 # Pour le scan réel (optionnel pour test)
-```
-
-Puis lancez :
+lancez :
 
 ```bash
-flutter pub get
-flutter run
+flutter pub get               # fetch all the dependencies
+flutter run                   # run the app
 ```
 
 -----

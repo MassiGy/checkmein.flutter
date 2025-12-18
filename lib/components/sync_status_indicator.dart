@@ -17,7 +17,7 @@ class SyncStatusIndicator extends StatelessWidget {
     if (students.isEmpty) return;
 
     try {
-      // 1. Build CSV Content
+      // Build CSV Content
       final StringBuffer csvBuffer = StringBuffer();
       // Header
       csvBuffer.writeln("Prenom,Nom,No Etudiant,No Leo,Timestamp");
@@ -34,14 +34,14 @@ class SyncStatusIndicator extends StatelessWidget {
         csvBuffer.writeln("$p,$n,$id,$leo,$time");
       }
 
-      // 2. Save to Temporary File
+      // Save to Temporary File
       final directory = await getTemporaryDirectory();
       final path =
           "${directory.path}/backup_attendance_${DateTime.now().millisecondsSinceEpoch}.csv";
       final File file = File(path);
       await file.writeAsString(csvBuffer.toString());
 
-      // 3. Share File (Allows user to save to Drive, Email, WhatsApp, etc.)
+      // Share File (Allows user to save to Drive, Email, WhatsApp, etc.)
       await Share.shareXFiles([
         XFile(path),
       ], text: 'Backup Émargement - ${students.length} étudiants');
@@ -96,7 +96,10 @@ class SyncStatusIndicator extends StatelessWidget {
                   ],
                 ),
 
-                // [NEW] Export Button (Only visible if not synced)
+                // Export Button (Only visible if not synced)
+                // If !isSynced, scatter the widgets in the given
+                // array onto the scope of the parent widget, that
+                // is what the ...[] syntax means
                 if (!isSynced) ...[
                   const SizedBox(height: 10),
                   SizedBox(

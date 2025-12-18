@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:collection';
 import 'dart:convert';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:rxdart/rxdart.dart';
 import '../models/student.dart';
@@ -25,25 +25,23 @@ class AttendanceService {
   Timer? _flushTimer;
 
   AttendanceService() {
-    // Load from Env var immediately
-    _sheetApiUrl = dotenv.env['GOOGLE_SHEET_URL'];
-
-    if (_sheetApiUrl != null) {
-      print("Service initialized with Env URL: $_sheetApiUrl");
-    }
     _startBatchTimer();
   }
 
   void setSheetUrl(String url) {
     _sheetApiUrl = url;
-    print("URL Configured: $_sheetApiUrl");
+    if (kDebugMode) {
+      print("URL Configured: $_sheetApiUrl");
+    }
   }
 
   /// Adds a student to the queue with the current timestamp (Scan Time)
   void pushStudentQueue(Student student) {
     _uploadQueue.add(student);
     _updateQueueLength();
-    print("Student added to queue. Total: ${_uploadQueue.length}");
+    if (kDebugMode) {
+      print("Student added to queue. Total: ${_uploadQueue.length}");
+    }
   }
 
   void _updateQueueLength() {
@@ -64,7 +62,8 @@ class AttendanceService {
 
   /// Sends all students in the queue to Google Sheets in one batch
   Future<void> _flushQueue() async {
-    // 1. Snapshot current batch to avoid concurrency issues if new students are added during upload
+    // Snapshot current batch to avoid concurrency issues
+    // if new students are added during upload
     final int batchSize = _uploadQueue.length;
     final List<Student> batch = [];
 
@@ -72,14 +71,13 @@ class AttendanceService {
       batch.add(_uploadQueue.removeFirst());
     }
 
-    // Update UI immediately (optimistic) or wait for error?
-    // Let's keep them in a temp buffer in case of failure.
-
     try {
-      print("Flushing batch of ${batch.length} students...");
-
-      // 2. Prepare JSON Payload
-      // Note: We send .toIso8601String() for the timestamp so Google Script can parse it
+      if (kDebugMode) {
+        print("Flushing batch of ${batch.length} students...");
+      }
+      // Prepare JSON Payload
+      // Note: We send .toIso8601String() for the timestamp so
+      // as Google Script can parse it
       final Map<String, dynamic> payload = {
         "students": batch
             .map(
@@ -88,14 +86,13 @@ class AttendanceService {
                 "no_leo": s.leoId,
                 "prenom": s.firstName,
                 "nom": s.lastName,
-                "timestamp": s.entryTime
-                    ?.toIso8601String(), // CRITICAL: Send scan time
+                "timestamp": s.entryTime?.toIso8601String(),
               },
             )
             .toList(),
       };
 
-      // 3. Send POST Request
+      // Send POST Request
       var response = await http.post(
         Uri.parse(_sheetApiUrl!),
         body: jsonEncode(payload),
@@ -110,13 +107,17 @@ class AttendanceService {
       }
 
       if (response.statusCode == 200) {
-        print("Batch sync successful: ${response.body}");
-        _updateQueueLength(); // Should be 0 (or close to 0)
+        if (kDebugMode) {
+          print("Batch sync successful: ${response.body}");
+        }
+        _updateQueueLength();
       } else {
         throw Exception("Server Error: ${response.statusCode}");
       }
     } catch (e) {
-      print("Sync failed: $e. Re-queueing students.");
+      if (kDebugMode) {
+        print("Sync failed: $e. Re-queueing students.");
+      }
       // On failure, put the batch back at the HEAD of the queue
       for (var student in batch.reversed) {
         _uploadQueue.addFirst(student);

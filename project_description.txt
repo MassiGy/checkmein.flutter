@@ -1,0 +1,70 @@
+Project architecture overview:
+
+
+On veux avoir une application que le prof pourra utiliser pour emarger les etudiant durant un exam.
+
+Pour cela, on va partir du principe que le prof veux suivre les etudiants sur un spreadsheet (google
+sheet).
+
+Donc, 
+
+(processus hors appli)
+1 - Le prof cree un spread sheet sur son drive (google drive)
+2 - le prof prend le lien qui donne acces en lecture et ecriture.
+3 - le prof cree un QR code a partir de ce lien.
+4 - le prof scan ce qr code depuis l'appli qu'on va dev.
+
+
+(processus dans l'appli)
+Puis, a partir de ce moment, le prof peut suivre sur son ecran les update sur le spreadsheet
+et nous, notre mission est de faire en sorte de update le fichier spreadsheet au fur et a mesure
+que les etudiant s'emargent.
+
+Pour se faire: 
+On va declarer un modele/datatype qui va representer la strucutre de donnee qui va stocker un etudiant.
+on va stocker son prenom, nom, numero etudiant, numero leo carte, et l'heure d'emargement. 
+
+* Attention:
+    il faut stocker l'heur d'arrive et de sortie pour voir le temps total que l'etudiant a passe en
+    exam.
+
+
+Donc, on doit s'assurer que l'appli reporte bien les nouveaux emargements vers le google sheet.
+
+Pour cela, on va avoir un service, qui va suivre une queue. Cette queue va contenir les etudiants 
+qui ont emarger recemment et qui ne sont pas encore ecrit sur le spreadsheet distant.
+
+Ce service va exposer un observable, qui va suivre la longueure de la queue (en gros est-ce qu'il y
+a des etudiants qu'on a pas encore save sur le spreadsheet)
+
+et ce service va aussi exposer une methode qui va nous permettre d'ajouter un etudiant dans la
+queue. (push_student_queue)
+
+
+Avec ca, nos composant peuvent utiliser et ecouter cet observable.
+Justement, on va avoir un composant qui va ecouter l'observable et qui va donner un indicateur
+visuel au prof si il y a des donnee dans la queue pas encore synchronisees avec le google sheet,
+cet indicateur est important pour eviter que le prof ferme l'appli trop tot.
+
+Et on va avoir le composant qui nous permet d'emarger l'etudiant (composnant qui s'occupe du scan
+NFC), qui celui ci va utiliser la method push_student_queue pour mettre a jour l'etat de notre
+service.
+
+
+
+Donc, tout le genie de l'architecture est le fait d'avoir ce layer service, a travers un service qui
+sera un singleton et qu'on injectera dans nos composants (dependency injection)
+
+Pour declarer le service en tant que singleton on doit le mettre dans le providers de l'app (utiliser 
+get_it)
+
+Et pour recup le singleton, on va utiliser get_it qui est une lib dart/flutter qui permet justement
+de recup les singleton qu'on declare dans les app modules.
+
+Pour les observable, on va utiliser la lib RxDart. (Reactive programming in Dart)
+
+
+Voila comment on va structure l'appli
+
+Donc, on doit commencer l'integration du spread sheet en premier et le dev du service pour que aprs
+on pourra l'utiliser dans nos composant.

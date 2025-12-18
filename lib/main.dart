@@ -1,13 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'utils/locator.dart';
 import 'views/home.dart';
 
-Future<void> main() async {
+void main() {
   // Ensure widgets are bound before async calls
   WidgetsFlutterBinding.ensureInitialized();
-  // Load the .env file
-  await dotenv.load(fileName: ".env");
+
   setupLocator(); // Initialisation du Singleton
   runApp(const MyApp());
 }
