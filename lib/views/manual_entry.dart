@@ -13,7 +13,7 @@ class ManualEntryPage extends StatefulWidget {
 class _ManualEntryPageState extends State<ManualEntryPage> {
   final _formKey = GlobalKey<FormState>();
 
-  // Contrôleurs pour récupérer les textes
+  // In-view text bindings (get user input)
   final _prenomController = TextEditingController();
   final _nomController = TextEditingController();
   final _studentIdController = TextEditingController();
@@ -30,8 +30,11 @@ class _ManualEntryPageState extends State<ManualEntryPage> {
 
   void _submitForm() {
     if (_formKey.currentState!.validate()) {
-      // 1. Création de l'étudiant manuel
-      // On utilise DateTime.now() pour l'heure d'émargement, comme pour le NFC
+      // Create a student record
+      // As for the NFC scan we use DateTime.now()
+
+      // Values are not null thanks to the in-widget
+      // validation logic
       final student = Student(
         firstName: _prenomController.text,
         lastName: _nomController.text,
@@ -42,11 +45,11 @@ class _ManualEntryPageState extends State<ManualEntryPage> {
         entryTime: DateTime.now(),
       );
 
-      // 2. Injection dans le service (C'est ici que la magie opère)
-      // On utilise la même queue que pour le NFC
+      // Fetch the service singleton instance to push the
+      // student record to the queue.
       getIt<AttendanceService>().pushStudentQueue(student);
 
-      // 3. Feedback et retour
+      // User feedback
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
@@ -55,7 +58,7 @@ class _ManualEntryPageState extends State<ManualEntryPage> {
         ),
       );
 
-      Navigator.pop(context); // Retour à l'accueil
+      Navigator.pop(context); // back to previous page
     }
   }
 
@@ -75,7 +78,6 @@ class _ManualEntryPageState extends State<ManualEntryPage> {
               ),
               const SizedBox(height: 20),
 
-              // Champ Prénom
               TextFormField(
                 controller: _prenomController,
                 decoration: const InputDecoration(
@@ -87,7 +89,6 @@ class _ManualEntryPageState extends State<ManualEntryPage> {
               ),
               const SizedBox(height: 15),
 
-              // Champ Nom
               TextFormField(
                 controller: _nomController,
                 decoration: const InputDecoration(
@@ -99,7 +100,6 @@ class _ManualEntryPageState extends State<ManualEntryPage> {
               ),
               const SizedBox(height: 15),
 
-              // Champ Numéro Étudiant
               TextFormField(
                 controller: _studentIdController,
                 decoration: const InputDecoration(
@@ -111,7 +111,6 @@ class _ManualEntryPageState extends State<ManualEntryPage> {
               ),
               const SizedBox(height: 15),
 
-              // Champ Numéro Leo (Facultatif en manuel)
               TextFormField(
                 controller: _leoIdController,
                 decoration: const InputDecoration(
@@ -122,15 +121,13 @@ class _ManualEntryPageState extends State<ManualEntryPage> {
               ),
               const SizedBox(height: 30),
 
-              // Bouton Valider
               ElevatedButton.icon(
                 onPressed: _submitForm,
                 icon: const Icon(Icons.save),
-                label: const Text("ÉMARGER L'ÉTUDIANT"),
+                label: const Text("Émarger l'étudiant"),
                 style: ElevatedButton.styleFrom(
                   minimumSize: const Size(double.infinity, 50),
-                  backgroundColor:
-                      Colors.orange, // Orange pour différencier du scan auto
+                  backgroundColor: Colors.orange,
                   foregroundColor: Colors.white,
                 ),
               ),

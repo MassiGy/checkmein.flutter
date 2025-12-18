@@ -1,10 +1,10 @@
 class Student {
   final String firstName;
   final String lastName;
-  final String studentId; // Numéro étudiant
-  final String leoId; // Numéro léocarte
-  final DateTime? entryTime; // Heure d'arrivée
-  final DateTime? exitTime; // Heure de sortie
+  final String studentId;
+  final String leoId;
+  final DateTime? entryTime;
+  final DateTime? exitTime;
 
   Student({
     required this.firstName,
@@ -15,7 +15,7 @@ class Student {
     this.exitTime,
   });
 
-  // Méthode utilitaire pour copier l'objet avec une heure de sortie mise à jour
+  // Deep Copy & update the exit time
   Student copyWithExitTime(DateTime time) {
     return Student(
       firstName: firstName,
@@ -27,7 +27,7 @@ class Student {
     );
   }
 
-  // Conversion en Map pour l'envoi vers Google Sheets
+  // toJson encoder
   Map<String, dynamic> toJson() {
     return {
       'prenom': firstName,
