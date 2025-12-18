@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
-import './views/home.dart';
-import 'services/spreadsheet_service.dart';
-import 'package:get_it/get_it.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'utils/locator.dart';
+import 'views/home.dart';
 
-final getIt = GetIt.instance;
-
-void main() {
-  // Register your services here
-  getIt.registerSingleton<SomeService>(SomeService());
-
+Future<void> main() async {
+  // Ensure widgets are bound before async calls
+  WidgetsFlutterBinding.ensureInitialized();
+  // Load the .env file
+  await dotenv.load(fileName: ".env");
+  setupLocator(); // Initialisation du Singleton
   runApp(const MyApp());
 }
 
@@ -18,15 +18,9 @@ class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Check me in',
-      theme: ThemeData(
-        primarySwatch: Colors.blue,
-      ),
-      initialRoute: '/',
-      routes: {
-        '/': (context) => const Home(),
-        // Other routes here
-      },
+      title: 'Exam Émargement',
+      theme: ThemeData(primarySwatch: Colors.blue),
+      home: const HomePage(),
     );
   }
 }
