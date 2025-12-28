@@ -73,7 +73,7 @@ class _ManualEntryPageState extends State<ManualEntryPage> {
           child: ListView(
             children: [
               const Text(
-                "En cas d'oubli de carte, saisissez les infos ici.",
+                "En cas d'oubli de carte ou de nouveau arrivant, saisissez les infos ici.",
                 style: TextStyle(color: Colors.grey),
               ),
               const SizedBox(height: 20),
