@@ -1,3 +1,4 @@
+import 'package:checkmein/utils/theme_data.dart';
 import 'package:flutter/material.dart';
 import 'utils/locator.dart';
 import 'views/home.dart';
@@ -16,9 +17,11 @@ class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Exam Émargement',
-      theme: ThemeData(primarySwatch: Colors.blue),
-      home: const HomePage(),
+      title: 'Flutter Theme Demo',
+      theme: lightTheme,
+      darkTheme: darkTheme,
+      themeMode: ThemeMode.system,
+      home: HomePage(),
     );
   }
 }
