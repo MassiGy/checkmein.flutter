@@ -13,7 +13,7 @@ class ManualEntryPage extends StatefulWidget {
 class _ManualEntryPageState extends State<ManualEntryPage> {
   final _formKey = GlobalKey<FormState>();
 
-  // In-view text bindings (get user input)
+  // Text Controllers
   final _prenomController = TextEditingController();
   final _nomController = TextEditingController();
   final _studentIdController = TextEditingController();
@@ -49,16 +49,17 @@ class _ManualEntryPageState extends State<ManualEntryPage> {
       // student record to the queue.
       getIt<AttendanceService>().pushStudentQueue(student);
 
-      // User feedback
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            "Étudiant ${student.firstName} ajouté à la queue de synchro",
+      // UI Feedback
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              "Étudiant ${student.firstName} ajouté à la queue de synchro",
+            ),
           ),
-        ),
-      );
-
-      Navigator.pop(context); // back to previous page
+        );
+        Navigator.pop(context);
+      }
     }
   }
 
@@ -66,72 +67,99 @@ class _ManualEntryPageState extends State<ManualEntryPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text("Saisie Manuelle")),
-      body: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Form(
-          key: _formKey,
-          child: ListView(
-            children: [
-              const Text(
-                "En cas d'oubli de carte, saisissez les infos ici.",
-                style: TextStyle(color: Colors.grey),
-              ),
-              const SizedBox(height: 20),
+      
+      body: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(16.0),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 600),
+            child: Form(
+              key: _formKey,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Text(
+                    "En cas d'oubli de carte, saisissez les infos ici.",
+                    style: TextStyle(color: Colors.grey),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 20),
 
-              TextFormField(
-                controller: _prenomController,
-                decoration: const InputDecoration(
-                  labelText: "Prénom",
-                  border: OutlineInputBorder(),
-                ),
-                validator: (value) =>
-                    value == null || value.isEmpty ? 'Champ requis' : null,
-              ),
-              const SizedBox(height: 15),
+                  // FIRST NAME
+                  TextFormField(
+                    controller: _prenomController,
+                    // Show "Next" on keyboard
+                    textInputAction: TextInputAction.next,
+                    autofillHints: const [AutofillHints.givenName],
+                    decoration: const InputDecoration(
+                      labelText: "Prénom",
+                      border: OutlineInputBorder(),
+                      prefixIcon: Icon(Icons.person),
+                    ),
+                    validator: (value) =>
+                        value == null || value.isEmpty ? 'Champ requis' : null,
+                  ),
+                  const SizedBox(height: 15),
 
-              TextFormField(
-                controller: _nomController,
-                decoration: const InputDecoration(
-                  labelText: "Nom",
-                  border: OutlineInputBorder(),
-                ),
-                validator: (value) =>
-                    value == null || value.isEmpty ? 'Champ requis' : null,
-              ),
-              const SizedBox(height: 15),
+                  // LAST NAME
+                  TextFormField(
+                    controller: _nomController,
+                    textInputAction: TextInputAction.next,
+                    autofillHints: const [AutofillHints.familyName],
+                    decoration: const InputDecoration(
+                      labelText: "Nom",
+                      border: OutlineInputBorder(),
+                      prefixIcon: Icon(Icons.person_outline),
+                    ),
+                    validator: (value) =>
+                        value == null || value.isEmpty ? 'Champ requis' : null,
+                  ),
+                  const SizedBox(height: 15),
 
-              TextFormField(
-                controller: _studentIdController,
-                decoration: const InputDecoration(
-                  labelText: "Numéro Étudiant",
-                  border: OutlineInputBorder(),
-                ),
-                validator: (value) =>
-                    value == null || value.isEmpty ? 'Champ requis' : null,
-              ),
-              const SizedBox(height: 15),
+                  // STUDENT ID
+                  TextFormField(
+                    controller: _studentIdController,
+                    textInputAction: TextInputAction.next,
+                    keyboardType: TextInputType.number, 
+                    decoration: const InputDecoration(
+                      labelText: "Numéro Étudiant",
+                      border: OutlineInputBorder(),
+                      prefixIcon: Icon(Icons.badge),
+                    ),
+                    validator: (value) =>
+                        value == null || value.isEmpty ? 'Champ requis' : null,
+                  ),
+                  const SizedBox(height: 15),
 
-              TextFormField(
-                controller: _leoIdController,
-                decoration: const InputDecoration(
-                  labelText: "Numéro LéoCarte (Facultatif)",
-                  border: OutlineInputBorder(),
-                  hintText: "Laisser vide si inconnu",
-                ),
-              ),
-              const SizedBox(height: 30),
+                  // LEO ID (Optional)
+                  TextFormField(
+                    controller: _leoIdController,
+                    // "Done" action submits the form logically
+                    textInputAction: TextInputAction.done,
+                    onFieldSubmitted: (_) => _submitForm(),
+                    decoration: const InputDecoration(
+                      labelText: "Numéro LéoCarte (Facultatif)",
+                      border: OutlineInputBorder(),
+                      hintText: "Laisser vide si inconnu",
+                      prefixIcon: Icon(Icons.nfc),
+                    ),
+                  ),
+                  const SizedBox(height: 30),
 
-              ElevatedButton.icon(
-                onPressed: _submitForm,
-                icon: const Icon(Icons.save),
-                label: const Text("Émarger l'étudiant"),
-                style: ElevatedButton.styleFrom(
-                  minimumSize: const Size(double.infinity, 50),
-                  backgroundColor: Colors.orange,
-                  foregroundColor: Colors.white,
-                ),
+                  // SUBMIT BUTTON
+                  ElevatedButton.icon(
+                    onPressed: _submitForm,
+                    icon: const Icon(Icons.save),
+                    label: const Text("Émarger l'étudiant"),
+                    style: ElevatedButton.styleFrom(
+                      minimumSize: const Size(double.infinity, 50),
+                      backgroundColor: Colors.orange,
+                      foregroundColor: Colors.white,
+                    ),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ),
