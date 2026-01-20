@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:collection';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
+import 'package:flutter_nfc_kit/flutter_nfc_kit.dart'; 
 import 'package:http/http.dart' as http;
 import 'package:rxdart/rxdart.dart';
 import '../models/student.dart';
@@ -123,6 +124,62 @@ class AttendanceService {
         _uploadQueue.addFirst(student);
       }
       _updateQueueLength();
+    }
+  }
+
+  // ==========================================
+  // NFC Handling
+  // ==========================================
+
+  /// Scans a card, creates a temporary Student object, and adds it to the queue.
+  /// Returns the scanned Badge ID.
+  Future<String> scanStudentBadge() async {
+    // Check Hardware Availability
+    var availability = await FlutterNfcKit.nfcAvailability;
+    if (availability != NFCAvailability.available) {
+      throw Exception("NFC not available (State: $availability)");
+    }
+
+    try {
+      // Poll for tag (10s timeout)
+      // We explicitly look for ISO14443A (Mifare / Student Cards)
+      NFCTag tag = await FlutterNfcKit.poll(
+        timeout: const Duration(seconds: 10),
+        iosAlertMessage: "Hold iPhone near the student card",
+        readIso14443A: true, 
+      );
+
+      // Extract Badge ID
+      String badgeId = tag.id;
+      if (kDebugMode) {
+        print("NFC Service: Badge detected -> $badgeId");
+      }
+
+      // Create Student Object
+      // Note: Filling required fields with placeholders.
+      // The Google Sheet logic will map the ID to the real Name.
+      Student scannedStudent = Student(
+        firstName: "Unknown",
+        lastName: "Pending Sync",
+        studentId: "N/A",
+        leoId: badgeId,          // Real Data from NFC
+        entryTime: DateTime.now(), //Real Scan Time
+      );
+
+      // Add to local queue (using existing logic)
+      pushStudentQueue(scannedStudent);
+
+      return badgeId;
+
+    } catch (e) {
+      if (kDebugMode) {
+        print("Scan Error: $e");
+      }
+      rethrow; // Pass error to UI
+    } finally {
+       
+      // Clean up must always finish the session to release hardware
+      await FlutterNfcKit.finish();
     }
   }
 
