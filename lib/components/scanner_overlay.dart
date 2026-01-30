@@ -1,6 +1,8 @@
+import 'dart:math' as math; 
 import 'package:flutter/material.dart';
 
-/// Main overlay widget that displays the scanner frame
+/// Main overlay widget that displays the scanner frame.
+/// Refactored to support Landscape mode and Desktop window resizing.
 class ScannerOverlay extends StatelessWidget {
   const ScannerOverlay({super.key});
 
@@ -8,8 +10,11 @@ class ScannerOverlay extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        // Calculate size and position of the scan area (square in center)
-        final size = constraints.maxWidth * 0.7;
+
+        final double shortestSide = math.min(constraints.maxWidth, constraints.maxHeight);
+        
+        final double size = math.min(shortestSide * 0.7, 300.0);
+
         final left = (constraints.maxWidth - size) / 2;
         final top = (constraints.maxHeight - size) / 2;
 
@@ -72,8 +77,8 @@ class _ScannerMaskPainter extends CustomPainter {
 class _CornerBorderPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
-    const cornerLength = 28.0; // length of each corner line
-    const strokeWidth = 4.0; // thickness of corner lines
+    final double cornerLength = size.width * 0.1; 
+    const double strokeWidth = 4.0;
 
     final paint = Paint()
       ..color = Colors.greenAccent
@@ -82,38 +87,20 @@ class _CornerBorderPainter extends CustomPainter {
       ..strokeCap = StrokeCap.square;
 
     // Top-left corner
-    canvas.drawLine(const Offset(0, 0), const Offset(cornerLength, 0), paint);
-    canvas.drawLine(const Offset(0, 0), const Offset(0, cornerLength), paint);
+    canvas.drawLine(const Offset(0, 0), Offset(cornerLength, 0), paint);
+    canvas.drawLine(const Offset(0, 0), Offset(0, cornerLength), paint);
 
     // Top-right corner
-    canvas.drawLine(
-        Offset(size.width, 0),
-        Offset(size.width - cornerLength, 0),
-        paint);
-    canvas.drawLine(
-        Offset(size.width, 0),
-        Offset(size.width, cornerLength),
-        paint);
+    canvas.drawLine(Offset(size.width, 0), Offset(size.width - cornerLength, 0), paint);
+    canvas.drawLine(Offset(size.width, 0), Offset(size.width, cornerLength), paint);
 
     // Bottom-left corner
-    canvas.drawLine(
-        Offset(0, size.height),
-        Offset(cornerLength, size.height),
-        paint);
-    canvas.drawLine(
-        Offset(0, size.height),
-        Offset(0, size.height - cornerLength),
-        paint);
+    canvas.drawLine(Offset(0, size.height), Offset(cornerLength, size.height), paint);
+    canvas.drawLine(Offset(0, size.height), Offset(0, size.height - cornerLength), paint);
 
     // Bottom-right corner
-    canvas.drawLine(
-        Offset(size.width, size.height),
-        Offset(size.width - cornerLength, size.height),
-        paint);
-    canvas.drawLine(
-        Offset(size.width, size.height),
-        Offset(size.width, size.height - cornerLength),
-        paint);
+    canvas.drawLine(Offset(size.width, size.height), Offset(size.width - cornerLength, size.height), paint);
+    canvas.drawLine(Offset(size.width, size.height), Offset(size.width, size.height - cornerLength), paint);
   }
 
   @override
