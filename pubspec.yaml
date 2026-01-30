@@ -45,7 +45,7 @@ dependencies:
   path_provider: ^2.1.1
   share_plus: ^10.0.0
   # nfc_manager: ^3.3.0
-
+  flutter_nfc_kit: ^3.6.1
 
 dev_dependencies:
   flutter_test:

@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import '../utils/locator.dart';
-import '../models/student.dart';
 import '../services/attendance_service.dart';
 import '../components/sync_status_indicator.dart';
 import 'manual_entry.dart';
 import 'qr_scanner_screen.dart';
+import 'nfc_scan_screen.dart'; 
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -17,39 +17,7 @@ class _HomePageState extends State<HomePage> {
   final _service = getIt<AttendanceService>();
   final TextEditingController _urlController = TextEditingController();
 
-  // simulates the NFC interaction and adds to queue
-  void _simulateNfcScan() {
-    if (_urlController.text.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Configurez l'URL d'abord !")),
-      );
-      return;
-    }
-
-    // Create Data (Scan Time is fixed here)
-    final newStudent = Student(
-      firstName: "Jean",
-      lastName: "Dupont",
-      //studentId: "E${DateTime.now().millisecondsSinceEpoch}",
-      studentId: "gm213204",
-      leoId: "LEO123456",
-      entryTime: DateTime.now(), // Precise Scan Time
-    );
-
-    // Add to Service Queue immediately
-    _service.pushStudentQueue(newStudent);
-
-    // Instant Visual Feedback
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text("Scan enregistré : ${newStudent.firstName}"),
-        backgroundColor: Colors.blue,
-        duration: const Duration(seconds: 1),
-      ),
-    );
-  }
-
-  // Launches the QR Scanner screen
+  // Launches the QR Scanner screen for configuration
   Future<void> _scanQrCode() async {
     // Push to the scanner page and await the result (the scanned URL)
     final String? scannedUrl = await Navigator.push(
@@ -102,7 +70,7 @@ class _HomePageState extends State<HomePage> {
 
             const Spacer(),
 
-            // NFC Button
+            // NFC Scan Button
             SizedBox(
               width: 200,
               height: 200,
@@ -111,12 +79,18 @@ class _HomePageState extends State<HomePage> {
                   shape: const CircleBorder(),
                   backgroundColor: Colors.blueAccent,
                 ),
-                onPressed: _simulateNfcScan,
+                onPressed: () {
+                  // Navigate to the real NFC scanning screen
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (context) => const NfcScanScreen()),
+                  );
+                },
                 child: const Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Icon(Icons.nfc, size: 50, color: Colors.white),
-                    Text("SCAN", style: TextStyle(color: Colors.white)),
+                    Text("SCAN NFC", style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
                   ],
                 ),
               ),
