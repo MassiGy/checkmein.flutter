@@ -73,8 +73,11 @@ class _NfcScanScreenState extends State<NfcScanScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text("NFC Scan")),
+      // Center, to keep the layout vertically centered when it fits.
       body: Center(
-        child: Padding(
+        // Wrap the content in SingleChildScrollView to allow scrolling 
+        // if the device is in landscape mode or has large accessibility fonts.
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(20.0),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
