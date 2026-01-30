@@ -145,7 +145,7 @@ class AttendanceService {
       // We explicitly look for ISO14443A (Mifare / Student Cards)
       NFCTag tag = await FlutterNfcKit.poll(
         timeout: const Duration(seconds: 10),
-        iosAlertMessage: "Hold iPhone near the student card",
+        iosAlertMessage: "Hold phone near the student card",
         readIso14443A: true, 
       );
 
