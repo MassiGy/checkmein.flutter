@@ -2,30 +2,32 @@ import 'dart:async';
 import 'dart:collection';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
-import 'package:flutter_nfc_kit/flutter_nfc_kit.dart'; 
+import 'package:flutter_nfc_kit/flutter_nfc_kit.dart';
 import 'package:http/http.dart' as http;
 import 'package:rxdart/rxdart.dart';
 import '../models/student.dart';
+import 'local_storage_service.dart';
 
-class AttendanceService {
+class AttendanceService extends ChangeNotifier {
   String? _sheetApiUrl;
 
+  // Services & State
+  final LocalStorageService _localStorage = LocalStorageService();
+  Map<String, Student> _knownStudents = {}; 
+  
   // Queue to store students locally before sync
   final Queue<Student> _uploadQueue = Queue<Student>();
 
   // Observable for UI
-  final BehaviorSubject<int> _queueLengthSubject = BehaviorSubject<int>.seeded(
-    0,
-  );
+  final BehaviorSubject<int> _queueLengthSubject = BehaviorSubject<int>.seeded(0);
   Stream<int> get queueLengthStream => _queueLengthSubject.stream;
-
-  // Used for exporting data manually in case of network failure.
   List<Student> get queueSnapshot => _uploadQueue.toList();
 
   // Timer for batch flushing
   Timer? _flushTimer;
 
   AttendanceService() {
+    _loadCache();
     _startBatchTimer();
   }
 
@@ -36,20 +38,50 @@ class AttendanceService {
     }
   }
 
-  /// Adds a student to the queue with the current timestamp (Scan Time)
-  void pushStudentQueue(Student student) {
+  // Load local DB into RAM
+  Future<void> _loadCache() async {
+    _knownStudents = await _localStorage.loadStudents();
+    if (kDebugMode) {
+      print("Cache loaded: ${_knownStudents.length} students");
+    }
+  }
+
+  // ==========================================
+  // LOGIC FLOWS
+  // ==========================================
+
+  // Check if student exists in local DB
+  Student? getStudentByUid(String uid) {
+    return _knownStudents[uid];
+  }
+
+  // Register new student (Form Submit) -> Save Local + Queue
+  Future<void> registerNewStudent(Student student) async {
+    _knownStudents[student.leoId] = student;
+    await _localStorage.saveStudents(_knownStudents);
+    _pushStudentQueue(student);
+  }
+
+  // Existing Student Scan -> Update time & Queue
+  void recordStudentPassage(Student student) {
+    final checkIn = student.copyWith(
+      entryTime: DateTime.now(),
+      scanType: "Carte (NFC)",
+    );
+    _pushStudentQueue(checkIn);
+  }
+
+  // Adds a student to the queue
+  void _pushStudentQueue(Student student) {
     _uploadQueue.add(student);
     _updateQueueLength();
-    if (kDebugMode) {
-      print("Student added to queue. Total: ${_uploadQueue.length}");
-    }
   }
 
   void _updateQueueLength() {
     _queueLengthSubject.add(_uploadQueue.length);
   }
 
-  /// Starts the 10-second periodic flush
+  // Starts the 10-second periodic flush
   void _startBatchTimer() {
     _flushTimer?.cancel();
     _flushTimer = Timer.periodic(const Duration(seconds: 10), (timer) {
@@ -61,10 +93,8 @@ class AttendanceService {
     });
   }
 
-  /// Sends all students in the queue to Google Sheets in one batch
+  // Sends all students in the queue to Google Sheets in one batch
   Future<void> _flushQueue() async {
-    // Snapshot current batch to avoid concurrency issues
-    // if new students are added during upload
     final int batchSize = _uploadQueue.length;
     final List<Student> batch = [];
 
@@ -76,21 +106,17 @@ class AttendanceService {
       if (kDebugMode) {
         print("Flushing batch of ${batch.length} students...");
       }
+
       // Prepare JSON Payload
-      // Note: We send .toIso8601String() for the timestamp so
-      // as Google Script can parse it
       final Map<String, dynamic> payload = {
-        "students": batch
-            .map(
-              (s) => {
-                "no_etudiant": s.studentId,
-                "no_leo": s.leoId,
-                "prenom": s.firstName,
-                "nom": s.lastName,
-                "timestamp": s.entryTime?.toIso8601String(),
-              },
-            )
-            .toList(),
+        "students": batch.map((s) => {
+          "no_etudiant": s.studentId,
+          "no_leo": s.leoId,
+          "prenom": s.firstName,
+          "nom": s.lastName,
+          "timestamp": s.entryTime?.toIso8601String(),
+          "type": s.scanType, // Added for analytics
+        }).toList(),
       };
 
       // Send POST Request
@@ -109,7 +135,7 @@ class AttendanceService {
 
       if (response.statusCode == 200) {
         if (kDebugMode) {
-          print("Batch sync successful: ${response.body}");
+          print("Batch sync successful");
         }
         _updateQueueLength();
       } else {
@@ -131,18 +157,15 @@ class AttendanceService {
   // NFC Handling
   // ==========================================
 
-  /// Scans a card, creates a temporary Student object, and adds it to the queue.
-  /// Returns the scanned Badge ID.
-  Future<String> scanStudentBadge() async {
-    // Check Hardware Availability
+  // Scans a card and returns the UID
+  Future<String> scanCardUid() async {
     var availability = await FlutterNfcKit.nfcAvailability;
     if (availability != NFCAvailability.available) {
-      throw Exception("NFC not available (State: $availability)");
+      throw Exception("NFC not available");
     }
 
     try {
       // Poll for tag (10s timeout)
-      // We explicitly look for ISO14443A (Mifare / Student Cards)
       NFCTag tag = await FlutterNfcKit.poll(
         timeout: const Duration(seconds: 10),
         iosAlertMessage: "Hold phone near the student card",
@@ -165,26 +188,16 @@ class AttendanceService {
         leoId: badgeId,          // Real Data from NFC
         entryTime: DateTime.now(), //Real Scan Time
       );
-
-      // Add to local queue (using existing logic)
-      pushStudentQueue(scannedStudent);
-
-      return badgeId;
-
-    } catch (e) {
-      if (kDebugMode) {
-        print("Scan Error: $e");
-      }
-      rethrow; // Pass error to UI
+      return tag.id;
     } finally {
-       
-      // Clean up must always finish the session to release hardware
       await FlutterNfcKit.finish();
     }
   }
 
+  @override
   void dispose() {
     _flushTimer?.cancel();
     _queueLengthSubject.close();
+    super.dispose();
   }
 }
