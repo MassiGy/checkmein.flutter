@@ -32,30 +32,33 @@ class _ManualEntryPageState extends State<ManualEntryPage> {
     if (_formKey.currentState!.validate()) {
       // Create a student record
       // As for the NFC scan we use DateTime.now()
+      
+      // Generate unique ID if not provided
+      final String fallbackId = "MANUEL_${DateTime.now().millisecondsSinceEpoch}";
 
-      // Values are not null thanks to the in-widget
-      // validation logic
       final student = Student(
         firstName: _prenomController.text,
         lastName: _nomController.text,
         studentId: _studentIdController.text,
         leoId: _leoIdController.text.isNotEmpty
             ? _leoIdController.text
-            : "MANUEL",
+            : fallbackId,
         entryTime: DateTime.now(),
+        scanType: "Oubli (Saisie Manuelle)", // Explicit type for stats
       );
 
-      // Fetch the service singleton instance to push the
-      // student record to the queue.
-      getIt<AttendanceService>().pushStudentQueue(student);
+      // Fetch the service singleton instance to register the student
+      // Uses the new logic (Local DB + Queue)
+      getIt<AttendanceService>().registerNewStudent(student);
 
       // UI Feedback
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              "Étudiant ${student.firstName} ajouté à la queue de synchro",
+              "Student ${student.firstName} registered and queued!",
             ),
+            backgroundColor: Colors.green,
           ),
         );
         Navigator.pop(context);
@@ -88,8 +91,8 @@ class _ManualEntryPageState extends State<ManualEntryPage> {
                   // FIRST NAME
                   TextFormField(
                     controller: _prenomController,
-                    // Show "Next" on keyboard
                     textInputAction: TextInputAction.next,
+                    // Use Autofill hints (Group's feature)
                     autofillHints: const [AutofillHints.givenName],
                     decoration: const InputDecoration(
                       labelText: "Prénom",
@@ -134,23 +137,23 @@ class _ManualEntryPageState extends State<ManualEntryPage> {
                   // LEO ID (Optional)
                   TextFormField(
                     controller: _leoIdController,
-                    // "Done" action submits the form logically
                     textInputAction: TextInputAction.done,
                     onFieldSubmitted: (_) => _submitForm(),
                     decoration: const InputDecoration(
-                      labelText: "Numéro LéoCarte (Facultatif)",
+                      labelText: "UID Carte (Facultatif)",
                       border: OutlineInputBorder(),
-                      hintText: "Laisser vide si inconnu",
+                      hintText: "Laisser vide si pas de scan",
                       prefixIcon: Icon(Icons.nfc),
                     ),
                   ),
                   const SizedBox(height: 30),
 
                   // SUBMIT BUTTON
+                  // Kept Group's Orange color style
                   ElevatedButton.icon(
                     onPressed: _submitForm,
                     icon: const Icon(Icons.save),
-                    label: const Text("Émarger l'étudiant"),
+                    label: const Text("ENREGISTRER"),
                     style: ElevatedButton.styleFrom(
                       minimumSize: const Size(double.infinity, 50),
                       backgroundColor: Colors.orange,
