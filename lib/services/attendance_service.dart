@@ -168,7 +168,25 @@ class AttendanceService extends ChangeNotifier {
       // Poll for tag (10s timeout)
       NFCTag tag = await FlutterNfcKit.poll(
         timeout: const Duration(seconds: 10),
-        readIso14443A: true,
+        iosAlertMessage: "Hold phone near the student card",
+        readIso14443A: true, 
+      );
+
+      // Extract Badge ID
+      String badgeId = tag.id;
+      if (kDebugMode) {
+        print("NFC Service: Badge detected -> $badgeId");
+      }
+
+      // Create Student Object
+      // Note: Filling required fields with placeholders.
+      // The Google Sheet logic will map the ID to the real Name.
+      Student scannedStudent = Student(
+        firstName: "Unknown",
+        lastName: "Pending Sync",
+        studentId: "N/A",
+        leoId: badgeId,          // Real Data from NFC
+        entryTime: DateTime.now(), //Real Scan Time
       );
       return tag.id;
     } finally {
