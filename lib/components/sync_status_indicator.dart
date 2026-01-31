@@ -17,11 +17,14 @@ class SyncStatusIndicator extends StatelessWidget {
     if (students.isEmpty) return;
 
     try {
+      // Build CSV Content using StringBuffer for performance
       final StringBuffer csvBuffer = StringBuffer();
       
+      // Header: Matches Google Sheet columns exactly
       csvBuffer.writeln("Date,N° Etudiant,N° Leo (UID),Prénom,Nom,Heure Entrée,Heure Sortie,Type");
 
       for (final s in students) {
+        // Data Sanitization: Prevent CSV injection/breakage by removing commas
         final p = s.firstName.replaceAll(',', '');
         final n = s.lastName.replaceAll(',', '');
         final id = s.studentId;
@@ -36,11 +39,13 @@ class SyncStatusIndicator extends StatelessWidget {
         csvBuffer.writeln("$dateStr,$id,$leo,$p,$n,$timeStr,,$type");
       }
 
+      // IO Operation: Write to temp storage
       final directory = await getTemporaryDirectory();
       final path = "${directory.path}/backup_attendance_${DateTime.now().millisecondsSinceEpoch}.csv";
       final File file = File(path);
       await file.writeAsString(csvBuffer.toString());
 
+      // Trigger Native Share Sheet (Works on Mobile & Desktop)
       await Share.shareXFiles([
         XFile(path),
       ], text: 'Backup Attendance - ${students.length} students');
@@ -66,7 +71,9 @@ class SyncStatusIndicator extends StatelessWidget {
         final isSynced = count == 0;
 
         return Card(
+          // Semantic coloring for quick status recognition
           color: isSynced ? Colors.green[100] : Colors.orange[100],
+          elevation: 2,
           child: Padding(
             padding: const EdgeInsets.all(12.0),
             child: Column(
@@ -79,6 +86,7 @@ class SyncStatusIndicator extends StatelessWidget {
                       color: isSynced ? Colors.green : Colors.deepOrange,
                     ),
                     const SizedBox(width: 10),
+                    // Expanded ensures text wraps instead of overflowing
                     Expanded(
                       child: Text(
                         isSynced
@@ -96,6 +104,7 @@ class SyncStatusIndicator extends StatelessWidget {
                 ),
                 if (!isSynced) ...[
                   const SizedBox(height: 10),
+                  // SizedBox(width: double.infinity) makes the button stretch
                   SizedBox(
                     width: double.infinity,
                     child: OutlinedButton.icon(

@@ -4,7 +4,8 @@ class Student {
   final String studentId;
   final String leoId;
   final DateTime? entryTime;
-  final DateTime? exitTime;
+  final DateTime? exitTime; 
+  final String scanType;  
 
   Student({
     required this.firstName,
@@ -13,21 +14,45 @@ class Student {
     required this.leoId,
     this.entryTime,
     this.exitTime,
+    this.scanType = "Carte (NFC)", 
   });
 
-  // Deep Copy & update the exit time
-  Student copyWithExitTime(DateTime time) {
+  // Standard CopyWith for immutability
+  Student copyWith({
+    DateTime? entryTime,
+    DateTime? exitTime,
+    String? scanType,
+  }) {
     return Student(
       firstName: firstName,
       lastName: lastName,
       studentId: studentId,
       leoId: leoId,
-      entryTime: entryTime,
-      exitTime: time,
+      entryTime: entryTime ?? this.entryTime,
+      exitTime: exitTime ?? this.exitTime,
+      scanType: scanType ?? this.scanType,
     );
   }
 
-  // toJson encoder
+  // Local Storage Decoder (Expects keys from toJson)
+  factory Student.fromJson(Map<String, dynamic> json) {
+    return Student(
+      firstName: json['prenom'] ?? '',
+      lastName: json['nom'] ?? '',
+      studentId: json['no_etudiant'] ?? '',
+      leoId: json['no_leo'] ?? '',
+      entryTime: json['entree'] != null 
+          ? DateTime.parse(json['entree']) 
+          : null,
+      exitTime: json['sortie'] != null 
+          ? DateTime.parse(json['sortie']) 
+          : null,
+      scanType: json['type'] ?? "Carte (NFC)",
+    );
+  }
+
+  // JSON Encoder (Used for API & Local Storage)
+  // Maps fields to French keys to match Google Script requirements
   Map<String, dynamic> toJson() {
     return {
       'prenom': firstName,
@@ -36,6 +61,7 @@ class Student {
       'no_leo': leoId,
       'entree': entryTime?.toIso8601String(),
       'sortie': exitTime?.toIso8601String(),
+      'type': scanType,
     };
   }
 }

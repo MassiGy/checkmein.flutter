@@ -13,7 +13,7 @@ class ManualEntryPage extends StatefulWidget {
 class _ManualEntryPageState extends State<ManualEntryPage> {
   final _formKey = GlobalKey<FormState>();
 
-  // In-view text bindings (get user input)
+  // Text Controllers
   final _prenomController = TextEditingController();
   final _nomController = TextEditingController();
   final _studentIdController = TextEditingController();
@@ -32,33 +32,37 @@ class _ManualEntryPageState extends State<ManualEntryPage> {
     if (_formKey.currentState!.validate()) {
       // Create a student record
       // As for the NFC scan we use DateTime.now()
+      
+      // Generate unique ID if not provided
+      final String fallbackId = "MANUEL_${DateTime.now().millisecondsSinceEpoch}";
 
-      // Values are not null thanks to the in-widget
-      // validation logic
       final student = Student(
         firstName: _prenomController.text,
         lastName: _nomController.text,
         studentId: _studentIdController.text,
         leoId: _leoIdController.text.isNotEmpty
             ? _leoIdController.text
-            : "MANUEL",
+            : fallbackId,
         entryTime: DateTime.now(),
+        scanType: "Oubli (Saisie Manuelle)", // Explicit type for stats
       );
 
-      // Fetch the service singleton instance to push the
-      // student record to the queue.
-      getIt<AttendanceService>().pushStudentQueue(student);
+      // Fetch the service singleton instance to register the student
+      // Uses the new logic (Local DB + Queue)
+      getIt<AttendanceService>().registerNewStudent(student);
 
-      // User feedback
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            "Étudiant ${student.firstName} ajouté à la queue de synchro",
+      // UI Feedback
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              "Student ${student.firstName} registered and queued!",
+            ),
+            backgroundColor: Colors.green,
           ),
-        ),
-      );
-
-      Navigator.pop(context); // back to previous page
+        );
+        Navigator.pop(context);
+      }
     }
   }
 
@@ -66,72 +70,99 @@ class _ManualEntryPageState extends State<ManualEntryPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text("Saisie Manuelle")),
-      body: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Form(
-          key: _formKey,
-          child: ListView(
-            children: [
-              const Text(
-                "En cas d'oubli de carte, saisissez les infos ici.",
-                style: TextStyle(color: Colors.grey),
-              ),
-              const SizedBox(height: 20),
+      
+      body: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(16.0),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 600),
+            child: Form(
+              key: _formKey,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Text(
+                    "En cas d'oubli de carte, saisissez les infos ici.",
+                    style: TextStyle(color: Colors.grey),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 20),
 
-              TextFormField(
-                controller: _prenomController,
-                decoration: const InputDecoration(
-                  labelText: "Prénom",
-                  border: OutlineInputBorder(),
-                ),
-                validator: (value) =>
-                    value == null || value.isEmpty ? 'Champ requis' : null,
-              ),
-              const SizedBox(height: 15),
+                  // FIRST NAME
+                  TextFormField(
+                    controller: _prenomController,
+                    textInputAction: TextInputAction.next,
+                    // Use Autofill hints (Group's feature)
+                    autofillHints: const [AutofillHints.givenName],
+                    decoration: const InputDecoration(
+                      labelText: "Prénom",
+                      border: OutlineInputBorder(),
+                      prefixIcon: Icon(Icons.person),
+                    ),
+                    validator: (value) =>
+                        value == null || value.isEmpty ? 'Champ requis' : null,
+                  ),
+                  const SizedBox(height: 15),
 
-              TextFormField(
-                controller: _nomController,
-                decoration: const InputDecoration(
-                  labelText: "Nom",
-                  border: OutlineInputBorder(),
-                ),
-                validator: (value) =>
-                    value == null || value.isEmpty ? 'Champ requis' : null,
-              ),
-              const SizedBox(height: 15),
+                  // LAST NAME
+                  TextFormField(
+                    controller: _nomController,
+                    textInputAction: TextInputAction.next,
+                    autofillHints: const [AutofillHints.familyName],
+                    decoration: const InputDecoration(
+                      labelText: "Nom",
+                      border: OutlineInputBorder(),
+                      prefixIcon: Icon(Icons.person_outline),
+                    ),
+                    validator: (value) =>
+                        value == null || value.isEmpty ? 'Champ requis' : null,
+                  ),
+                  const SizedBox(height: 15),
 
-              TextFormField(
-                controller: _studentIdController,
-                decoration: const InputDecoration(
-                  labelText: "Numéro Étudiant",
-                  border: OutlineInputBorder(),
-                ),
-                validator: (value) =>
-                    value == null || value.isEmpty ? 'Champ requis' : null,
-              ),
-              const SizedBox(height: 15),
+                  // STUDENT ID
+                  TextFormField(
+                    controller: _studentIdController,
+                    textInputAction: TextInputAction.next,
+                    keyboardType: TextInputType.number, 
+                    decoration: const InputDecoration(
+                      labelText: "Numéro Étudiant",
+                      border: OutlineInputBorder(),
+                      prefixIcon: Icon(Icons.badge),
+                    ),
+                    validator: (value) =>
+                        value == null || value.isEmpty ? 'Champ requis' : null,
+                  ),
+                  const SizedBox(height: 15),
 
-              TextFormField(
-                controller: _leoIdController,
-                decoration: const InputDecoration(
-                  labelText: "Numéro LéoCarte (Facultatif)",
-                  border: OutlineInputBorder(),
-                  hintText: "Laisser vide si inconnu",
-                ),
-              ),
-              const SizedBox(height: 30),
+                  // LEO ID (Optional)
+                  TextFormField(
+                    controller: _leoIdController,
+                    textInputAction: TextInputAction.done,
+                    onFieldSubmitted: (_) => _submitForm(),
+                    decoration: const InputDecoration(
+                      labelText: "UID Carte (Facultatif)",
+                      border: OutlineInputBorder(),
+                      hintText: "Laisser vide si pas de scan",
+                      prefixIcon: Icon(Icons.nfc),
+                    ),
+                  ),
+                  const SizedBox(height: 30),
 
-              ElevatedButton.icon(
-                onPressed: _submitForm,
-                icon: const Icon(Icons.save),
-                label: const Text("Émarger l'étudiant"),
-                style: ElevatedButton.styleFrom(
-                  minimumSize: const Size(double.infinity, 50),
-                  backgroundColor: Colors.orange,
-                  foregroundColor: Colors.white,
-                ),
+                  // SUBMIT BUTTON
+                  // Kept Group's Orange color style
+                  ElevatedButton.icon(
+                    onPressed: _submitForm,
+                    icon: const Icon(Icons.save),
+                    label: const Text("ENREGISTRER"),
+                    style: ElevatedButton.styleFrom(
+                      minimumSize: const Size(double.infinity, 50),
+                      backgroundColor: Colors.orange,
+                      foregroundColor: Colors.white,
+                    ),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ),
