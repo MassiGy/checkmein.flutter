@@ -31,6 +31,13 @@ function doPost(e) {
       // Timestamp from the scanner app
       var scanTime = new Date(data.timestamp); 
       
+      // --- NEW LOGIC: DETECT PASSAGE TYPE ---
+      // If leoId contains "MANUEL", it means manual entry (card forgotten)
+      var passageType = "Carte (NFC)";
+      if (String(leoId).toUpperCase().indexOf("MANUEL") !== -1) {
+        passageType = "Oubli (Saisie Manuelle)";
+      }
+
       // 1. ROBUST SEARCH: Find if student exists
       var rowIndex = findRowIndex(sheet, studentId);
       var status = "";
@@ -45,7 +52,8 @@ function doPost(e) {
           prenom,                // D: First Name
           nom,                   // E: Last Name
           formatTime(scanTime),  // F: Entry Time (Fixed Column 6)
-          ""                     // G: Exit Time (Empty initially)
+          "",                    // G: Exit Time (Empty initially)
+          passageType            // H: Type (New Column 8)
         ];
         sheet.appendRow(newRow);
         status = "Entrée (Start)";
@@ -64,9 +72,14 @@ function doPost(e) {
       results.push({
         "id": studentId,
         "name": prenom + " " + nom,
-        "status": status
+        "status": status,
+        "type": passageType
       });
     });
+
+    // --- VISUAL IMPROVEMENT ---
+    // Auto-resize columns A to H (1 to 8) to fit content perfectly
+    sheet.autoResizeColumns(1, 8);
 
     return ContentService.createTextOutput(JSON.stringify({
       "status": "success",
