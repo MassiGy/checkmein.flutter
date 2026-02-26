@@ -1,0 +1,13 @@
+*  I need to review the service injection, instead of creating an instance of the localStorageService, 
+we should register one instance to our singletons store and then use get_it to retreive it in the other services. 
+Or at least pass it as a constructor dependency (DI).
+
+    Currently there is no problem or bugs since I've registered the Attendance.service in our singeletons store and this one use a field
+of type LocalStorage.service, so this ensures that we only have one instance of the first service and the second as well,
+since the second is only used within the first, but this is not a good practice, we should stick to the same pattern.
+
+* Why have two views for the form, why not just one and update the injected props ?
+  Currently manual_entry and student_form_screen are redendent.
+
+* Bonus: Consider centralizing all the UI strings 
+
