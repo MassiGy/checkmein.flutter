@@ -92,3 +92,14 @@ L'application suit le workflow défini dans le cahier des charges :
 
   * **Sécurité des données** : L'indicateur visuel est crucial. Ne fermez pas l'application tant que l'icône de synchronisation n'est pas verte (queue vide).
   * **Format des données** : Le modèle `Student` envoie les champs : `prenom`, `nom`, `no_etudiant`, `no_leo`, `entree`, `sortie`.
+
+-----
+
+## Screens
+![queue_not_empty](https://github.com/user-attachments/assets/aabc350f-648c-48d6-9401-90d02ef33607)
+![export_csv](https://github.com/user-attachments/assets/2a834045-7591-4f5a-8f7a-a21269839600)
+![queue_empty](https://github.com/user-attachments/assets/07ba2811-778a-4c54-a230-63fbfc8cfffe)
+![form](https://github.com/user-attachments/assets/d1fa3a48-9607-430f-bbbd-cbdb2b966c5f)
+
+
+
