@@ -96,10 +96,12 @@ L'application suit le workflow défini dans le cahier des charges :
 -----
 
 ## Screens
-![queue_not_empty](https://github.com/user-attachments/assets/aabc350f-648c-48d6-9401-90d02ef33607)
-![export_csv](https://github.com/user-attachments/assets/2a834045-7591-4f5a-8f7a-a21269839600)
-![queue_empty](https://github.com/user-attachments/assets/07ba2811-778a-4c54-a230-63fbfc8cfffe)
-![form](https://github.com/user-attachments/assets/d1fa3a48-9607-430f-bbbd-cbdb2b966c5f)
+<img src="https://github.com/user-attachments/assets/aabc350f-648c-48d6-9401-90d02ef33607" width="300" />
 
+<img src="https://github.com/user-attachments/assets/2a834045-7591-4f5a-8f7a-a21269839600" width="300" />
+
+<img src="https://github.com/user-attachments/assets/07ba2811-778a-4c54-a230-63fbfc8cfffe" width="300" />
+
+<img src="https://github.com/user-attachments/assets/d1fa3a48-9607-430f-bbbd-cbdb2b966c5f" width="300" />
 
 
